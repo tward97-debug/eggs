@@ -603,7 +603,19 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
     (5, 'Settings', Icons.settings_outlined),
   ];
 
+  static const _gardenPage = 6;
+
+  /// The Garden stays out of the menu until the player first reaches the
+  /// third egg.
+  List<(int, String, IconData)> get _visibleMenuPages => [
+        for (final page in _menuPages)
+          if (page.$1 != _gardenPage || _engine.isGardenUnlocked) page,
+      ];
+
   Widget _buildScaffold(GameSession session) {
+    if (_selectedPage == _gardenPage && !_engine.isGardenUnlocked) {
+      _selectedPage = 0;
+    }
     final pages = [
       FarmView(
         engine: _engine,
@@ -619,7 +631,7 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
         onOpenTransport: _showTransportMenu,
         onOpenSilos: _showSilosMenu,
         onOpenPage: (page) => setState(() => _selectedPage = page),
-        menuPages: _menuPages,
+        menuPages: _visibleMenuPages,
       ),
       _buildResearchPage(),
       _buildPrestigePage(),
@@ -1023,6 +1035,7 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: [
+              _buildUnlockAllCard(),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -1100,6 +1113,36 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
           ),
         ),
       ],
+    );
+  }
+
+  /// Buys every research level you can afford; once per egg per prestige.
+  Widget _buildUnlockAllCard() {
+    final available = _engine.canUnlockAllResearch;
+    final canAffordAny = widget.data.commonResearch.any(
+      (item) =>
+          _engine.isCommonResearchTierUnlocked(item.tier!) &&
+          _engine.state.cash >= _engine.commonResearchCost(item.id),
+    );
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.done_all),
+        title: const Text('Unlock all affordable research'),
+        subtitle: Text(
+          available
+              ? 'Buys every research level your cash covers, cheapest first. '
+                  'Once per egg each prestige.'
+              : 'Already used on this egg. Available again on the next egg '
+                  'or after you prestige.',
+        ),
+        trailing: FilledButton(
+          key: const ValueKey('research-unlock-all'),
+          onPressed: available && canAffordAny
+              ? () => _mutate(_engine.unlockAllAffordableResearch)
+              : null,
+          child: const Text('Unlock all'),
+        ),
+      ),
     );
   }
 
@@ -1281,8 +1324,7 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
               'Each Soul Egg adds '
               '${formatNumber(_engine.perSoulEggEarningsBonus * 100)}% to all '
               'earnings, forever. You get them by prestiging: the more cash '
-              'you earned since your last prestige, the more you get. Corn '
-              'in the Garden pays a few too.',
+              'you earned since your last prestige, the more you get.',
             ),
           ),
         ),
@@ -1763,7 +1805,12 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
   void _startHoldBuy(bool Function() buy) {
     _holdBuyTimer?.cancel();
     _holdBuyTimer = Timer.periodic(
-      const Duration(milliseconds: BalanceConfig.holdBuyRepeatMilliseconds),
+      Duration(
+        microseconds: (BalanceConfig.holdBuyRepeatMilliseconds *
+                1000 /
+                _engine.holdBuySpeedMultiplier)
+            .round(),
+      ),
       (timer) {
         if (!mounted || !buy()) {
           timer.cancel();

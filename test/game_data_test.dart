@@ -13,7 +13,7 @@ void main() {
     expect(data.vehicles, hasLength(12));
     expect(data.eggs, hasLength(19));
     expect(data.commonResearch, isNotEmpty);
-    expect(data.epicResearch, hasLength(17));
+    expect(data.epicResearch, hasLength(18));
     expect(data.commonResearchTierUnlocks, hasLength(13));
     expect(data.boosts, hasLength(4));
     expect(data.eggs.map((egg) => egg.id).toSet(), hasLength(data.eggs.length));

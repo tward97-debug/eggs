@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -487,9 +488,9 @@ void main() {
       expect(engine.earningsBonus, 10);
       expect(engine.earningsMultiplier, 11);
 
-      // 8 plots a day for a year is worth about 120 Prophecy Eggs.
+      // 8 plots a day for a year is worth about 240 Prophecy Eggs.
       engine.state.garden.harvested['candy_corn'] = 8 * 365;
-      expect(engine.gardenBonusUnits, closeTo(120, 0.1));
+      expect(engine.gardenBonusUnits, closeTo(240, 0.1));
       expect(
         engine.earningsBonus,
         closeTo(10 * math.pow(1.05, engine.gardenBonusUnits), 1e-6),
@@ -514,13 +515,14 @@ void main() {
 
     test('buys epic research with Golden Eggs and caps its level', () {
       final engine = GameEngine(data: data);
-      engine.state.goldenEggs = 10;
+      engine.state.goldenEggs = 20;
 
-      expect(engine.epicResearchCost('soul_food'), 5);
+      // Twice the scaled wiki price.
+      expect(engine.epicResearchCost('soul_food'), 10);
       expect(engine.buyEpicResearch('soul_food'), isTrue);
-      expect(engine.state.goldenEggs, 5);
+      expect(engine.state.goldenEggs, 10);
       expect(engine.epicResearchLevel('soul_food'), 1);
-      expect(engine.epicResearchCost('soul_food'), greaterThan(5));
+      expect(engine.epicResearchCost('soul_food'), greaterThan(10));
 
       engine.state.epicResearchLevels['soul_food'] = 140;
       expect(engine.epicResearchCost('soul_food'), double.infinity);
@@ -535,8 +537,10 @@ void main() {
       engine.state.cashSpentThisRun = 789;
       engine.state.chickens = 25;
       engine.state.goldenEggs = 50;
-      engine.state.garden.harvested['corn'] = 2;
+      engine.state.garden.harvested['candy_corn'] = 2;
       engine.state.eggIndex = 3;
+      engine.state.highestEggIndex = 3;
+      engine.state.unlockAllUsedEggs.addAll({0, 3});
       engine.state.commonResearchLevels['comfy_nests'] = 1;
       engine.state.epicResearchLevels['soul_food'] = 4;
       engine.state.trophies.add('edible:trophy:2');
@@ -559,7 +563,10 @@ void main() {
       // Boosts and the garden carry over a prestige.
       expect(engine.state.activeBoostSeconds['best_bird_feed'], 300);
       expect(engine.state.goldenEggs, 50);
-      expect(engine.state.garden.harvested['corn'], 2);
+      expect(engine.state.garden.harvested['candy_corn'], 2);
+      // The furthest egg is remembered; "Unlock all" is available again.
+      expect(engine.state.highestEggIndex, 3);
+      expect(engine.state.unlockAllUsedEggs, isEmpty);
       expect(engine.epicResearchLevel('soul_food'), 4);
       expect(engine.state.trophies, contains('edible:trophy:2'));
     });
@@ -612,7 +619,7 @@ void main() {
       );
       expect(
         BalanceConfig.trophyGoldenEggRewards['cinder'],
-        [3e3, 4e3, 5e3, 10e3, 25e3],
+        [1.5e3, 2e3, 2.5e3, 5e3, 12.5e3],
       );
     });
   });
@@ -854,6 +861,69 @@ void main() {
         restored.activeBoostSeconds['best_bird_feed'],
         engine.state.activeBoostSeconds['best_bird_feed'],
       );
+    });
+  });
+
+  group('research shortcuts', () {
+    test('Hold to Research is one level that triples hold-to-buy speed', () {
+      final engine = GameEngine(data: data);
+      final item =
+          data.epicResearch.firstWhere((item) => item.id == 'hold_to_research');
+      expect(item.maxLevel, 1);
+      expect(engine.holdBuySpeedMultiplier, 1);
+
+      engine.state.goldenEggs = engine.epicResearchCost('hold_to_research');
+      expect(engine.buyEpicResearch('hold_to_research'), isTrue);
+      expect(engine.holdBuySpeedMultiplier, 3);
+      expect(engine.epicResearchCost('hold_to_research'), double.infinity);
+    });
+
+    test('unlock all buys what cash covers, once per egg per prestige', () {
+      final engine = GameEngine(data: data);
+      engine.state.cash = 1e6;
+
+      final bought = engine.unlockAllAffordableResearch();
+      expect(bought, greaterThan(1));
+      final levels = Map.of(engine.state.commonResearchLevels);
+      expect(levels.values.fold<int>(0, (a, b) => a + b), bought);
+      // Nothing left that the remaining cash could buy.
+      for (final item in data.commonResearch) {
+        if (engine.isCommonResearchTierUnlocked(item.tier!)) {
+          expect(
+            engine.state.cash,
+            lessThan(engine.commonResearchCost(item.id)),
+            reason: item.id,
+          );
+        }
+      }
+
+      // Used up for this egg.
+      engine.state.cash = 1e9;
+      expect(engine.canUnlockAllResearch, isFalse);
+      expect(engine.unlockAllAffordableResearch(), 0);
+      expect(engine.state.commonResearchLevels, levels);
+
+      // Available again on the next egg, and after a prestige.
+      engine.state.eggIndex = 1;
+      expect(engine.canUnlockAllResearch, isTrue);
+      engine.state.eggIndex = 0;
+      engine.prestige();
+      expect(engine.canUnlockAllResearch, isTrue);
+    });
+
+    test('unlock all is not used up when nothing is affordable', () {
+      final engine = GameEngine(data: data);
+      expect(engine.unlockAllAffordableResearch(), 0);
+      expect(engine.canUnlockAllResearch, isTrue);
+    });
+
+    test('unlock all usage survives a save', () {
+      final engine = GameEngine(data: data);
+      engine.state.cash = 1e6;
+      engine.unlockAllAffordableResearch();
+      final json =
+          jsonDecode(jsonEncode(engine.state.toJson())) as Map<String, Object?>;
+      expect(GameState.fromJson(json, data).unlockAllUsedEggs, {0});
     });
   });
 }

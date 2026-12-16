@@ -39,6 +39,8 @@ The economy follows the Egg, Inc. wiki: egg values and upgrade thresholds
 and the farm value, Soul Egg and silo formulas in `lib/game/engine.dart`.
 Values marked TUNABLE or PLACEHOLDER in `lib/config/balance.dart` are our own
 (hatchery rates, running chicken bonus, drone rewards, Golden Egg price scale).
+Our own changes to wiki data: chicken-count trophies pay half the wiki's Golden
+Eggs, and epic research costs twice the scaled wiki price.
 
 `test/balance_sim_test.dart` is the pacing gate: a simulated player must reach
 each of the first three egg upgrades in 10 to 30 minutes. Run `flutter test`
@@ -46,12 +48,13 @@ after any balance change.
 
 ## Garden
 
-The Garden (More menu) replaces Prophecy Eggs. Crops grow in real time from a
-planting timestamp, are ready for 45 minutes, then wither. The four corn crops
-pay a few Soul Eggs, and finishing each one's harvest count pays a one-time
-share of the Soul Eggs you hold (sized so the garden about doubles two weeks
-of Soul Egg progress; `test/balance_sim_test.dart` checks this), Candy Corn compounds the Soul Egg bonus (8 plots harvested
-daily for a year is worth about 120 Prophecy Eggs), and the four utility crops
-grow the strongest version of each boost, which can no longer be bought.
-All tuning is in `assets/data/garden.json`; the rules are in
+The Garden (More menu) replaces Prophecy Eggs. It unlocks the first time
+you reach the third egg and stays open after prestige. Crops grow in real time
+from a planting timestamp, are ready for 45 minutes, then wither. A seed costs
+90 seconds of base earnings (before the running-chicken bonus and boosts).
+Candy Corn is available from the start and compounds the Soul Egg bonus (8
+plots harvested daily for a year is worth about 240 Prophecy Eggs), and the
+four utility crops grow the strongest version of each boost, which can no
+longer be bought (Best Bird Feed ×50 and Supreme Tachyon Prism ×1000, both for
+20 minutes). All tuning is in `assets/data/garden.json`; the rules are in
 `lib/game/garden.dart` and tested in `test/garden_test.dart`.

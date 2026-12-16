@@ -307,12 +307,70 @@ class GameEngine {
       return double.infinity;
     }
     if (item.maxLevel == 1) {
-      return item.lastCost * BalanceConfig.goldenEggCostScale;
+      return item.lastCost *
+          BalanceConfig.goldenEggCostScale *
+          BalanceConfig.epicResearchCostMultiplier;
     }
     final costSteps =
         ((level * (item.lastCost - item.firstCost)) / (item.maxLevel - 1))
             .floorToDouble();
-    return (item.firstCost + costSteps) * BalanceConfig.goldenEggCostScale;
+    return (item.firstCost + costSteps) *
+        BalanceConfig.goldenEggCostScale *
+        BalanceConfig.epicResearchCostMultiplier;
+  }
+
+  /// How much faster a held research Buy button repeats (Hold to Research).
+  double get holdBuySpeedMultiplier {
+    var multiplier = 1.0;
+    for (final item in data.epicResearch) {
+      if (item.effect == 'holdBuySpeed') {
+        multiplier *=
+            math.pow(item.perLevel, epicResearchLevel(item.id)).toDouble();
+      }
+    }
+    return multiplier;
+  }
+
+  /// The Garden opens the first time the player reaches the third egg.
+  bool get isGardenUnlocked =>
+      state.highestEggIndex >= BalanceConfig.gardenUnlockEggIndex;
+
+  /// "Unlock all" buys every research level you can afford, once per egg
+  /// per prestige.
+  bool get canUnlockAllResearch => !state.unlockAllUsedEggs.contains(eggIndex);
+
+  /// Buys, cheapest first, every common research level the current cash
+  /// covers, including tiers that open along the way. Returns the number of
+  /// levels bought; nothing is used up when nothing was affordable.
+  int unlockAllAffordableResearch() {
+    if (!canUnlockAllResearch) {
+      return 0;
+    }
+    var bought = 0;
+    while (true) {
+      ResearchData? cheapest;
+      var cheapestCost = double.infinity;
+      for (final item in data.commonResearch) {
+        if (!isCommonResearchTierUnlocked(item.tier!)) {
+          continue;
+        }
+        final cost = commonResearchCost(item.id);
+        if (cost < cheapestCost) {
+          cheapest = item;
+          cheapestCost = cost;
+        }
+      }
+      if (cheapest == null ||
+          state.cash < cheapestCost ||
+          !buyCommonResearch(cheapest.id)) {
+        break;
+      }
+      bought++;
+    }
+    if (bought > 0) {
+      state.unlockAllUsedEggs.add(eggIndex);
+    }
+    return bought;
   }
 
   /// Buys one permanent epic-research level using Golden Eggs.
@@ -635,6 +693,7 @@ class GameEngine {
     final gainedSoulEggs = soulEggsGained;
     state.soulEggs += gainedSoulEggs;
     state.eggIndex = 0;
+    state.unlockAllUsedEggs.clear();
     state.cash = 0;
     state.cashEarnedThisPrestige = 0;
     state.cashEarnedThisRun = 0;
@@ -895,6 +954,7 @@ class GameEngine {
       return false;
     }
     state.eggIndex++;
+    state.highestEggIndex = math.max(state.highestEggIndex, state.eggIndex);
     state.cash = 0;
     state.cashEarnedThisRun = 0;
     state.cashSpentThisRun = 0;
@@ -1316,6 +1376,8 @@ class GameState {
     this.cashSpentThisRun = 0,
     this.chickens = 0,
     this.eggIndex = 0,
+    int? highestEggIndex,
+    Set<int>? unlockAllUsedEggs,
     Map<String, int>? commonResearchLevels,
     Map<String, int>? epicResearchLevels,
     this.goldenEggs = 0,
@@ -1328,7 +1390,9 @@ class GameState {
     Set<String>? trophies,
     List<RunningChickenBatch>? runningChickenBatches,
     GardenState? garden,
-  })  : commonResearchLevels = commonResearchLevels ?? {},
+  })  : highestEggIndex = math.max(highestEggIndex ?? eggIndex, eggIndex),
+        unlockAllUsedEggs = unlockAllUsedEggs ?? {},
+        commonResearchLevels = commonResearchLevels ?? {},
         epicResearchLevels = epicResearchLevels ?? {},
         activeBoostSeconds = activeBoostSeconds ?? {},
         activeBoostMultipliers = activeBoostMultipliers ?? {},
@@ -1352,6 +1416,12 @@ class GameState {
   double piggyBankGoldenEggs;
   double soulEggs;
   int eggIndex;
+
+  /// The furthest egg ever reached; survives prestige. Unlocks the Garden.
+  int highestEggIndex;
+
+  /// Eggs (by index) on which "Unlock all" research was used this prestige.
+  final Set<int> unlockAllUsedEggs;
   int siloCount;
   bool hapticsEnabled;
   final List<HabOwnership> habs;
@@ -1376,6 +1446,8 @@ class GameState {
     piggyBankGoldenEggs = fresh.piggyBankGoldenEggs;
     soulEggs = fresh.soulEggs;
     eggIndex = fresh.eggIndex;
+    highestEggIndex = fresh.highestEggIndex;
+    unlockAllUsedEggs.clear();
     siloCount = fresh.siloCount;
     hapticsEnabled = fresh.hapticsEnabled;
     habs
@@ -1454,7 +1526,13 @@ class GameState {
     if (vehicles.isEmpty) {
       throw const FormatException('Saved state needs at least one vehicle.');
     }
+    final garden = GardenState.fromJson(json['garden'], data);
     return GameState(
+      highestEggIndex: _readHighestEggIndex(json, data, eggIndex, garden),
+      unlockAllUsedEggs: {
+        for (final index in json['unlockAllUsedEggs'] as List<Object?>? ?? [])
+          if (index is int) index,
+      },
       cash: _readDouble(json, 'cash'),
       cashEarnedThisPrestige: _readDouble(json, 'cashEarnedThisPrestige'),
       cashEarnedThisRun: _readDouble(json, 'cashEarnedThisRun'),
@@ -1476,8 +1554,36 @@ class GameState {
           _optionalDoubleMap(json, 'activeBoostMultipliers'),
       trophies: _readStringSet(json, 'trophies'),
       runningChickenBatches: _optionalRunningChickenBatches(json),
-      garden: GardenState.fromJson(json['garden'], data),
+      garden: garden,
     );
+  }
+
+  /// Saves from before highestEggIndex existed: use the furthest egg a trophy
+  /// was earned on, and keep the Garden open for anyone who already used it.
+  static int _readHighestEggIndex(
+    Map<String, Object?> json,
+    GameData data,
+    int eggIndex,
+    GardenState garden,
+  ) {
+    final saved = json['highestEggIndex'];
+    if (saved is int && saved >= 0 && saved < data.eggs.length) {
+      return math.max(saved, eggIndex);
+    }
+    var highest = eggIndex;
+    for (final trophy in _readStringSet(json, 'trophies')) {
+      final eggId = trophy.split(':').first;
+      final index = data.eggs.indexWhere((egg) => egg.id == eggId);
+      highest = math.max(highest, index);
+    }
+    final usedGarden = garden.extraPlots > 0 ||
+        garden.planted.isNotEmpty ||
+        garden.harvested.isNotEmpty ||
+        garden.boosts.isNotEmpty;
+    if (usedGarden) {
+      highest = math.max(highest, BalanceConfig.gardenUnlockEggIndex);
+    }
+    return highest;
   }
 
   Map<String, Object?> toJson() => {
@@ -1491,6 +1597,8 @@ class GameState {
         'piggyBankGoldenEggs': piggyBankGoldenEggs,
         'soulEggs': soulEggs,
         'eggIndex': eggIndex,
+        'highestEggIndex': highestEggIndex,
+        'unlockAllUsedEggs': unlockAllUsedEggs.toList(),
         'siloCount': siloCount,
         'hapticsEnabled': hapticsEnabled,
         'habs': habs

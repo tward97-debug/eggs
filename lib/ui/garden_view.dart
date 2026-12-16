@@ -51,7 +51,10 @@ class GardenView extends StatelessWidget {
             title: Text('Garden bonus ×${formatNumber(bonus)}'),
             subtitle: Text(
               'Permanent boost to your Soul Egg bonus from Candy Corn. '
-              'Seeds cost \$${formatNumber(engine.seedCost)} each. Ripe crops '
+              'Seeds cost \$${formatNumber(engine.seedCost)} each '
+              '(${engine.data.garden.seedCostBaseEarningsSeconds.round()} '
+              'seconds of '
+              'base earnings, before running chickens and boosts). Ripe crops '
               'wither after ${engine.data.garden.witherMinutes.round()} '
               'minutes.',
             ),
@@ -83,12 +86,14 @@ class GardenView extends StatelessWidget {
                     : null,
                 child: const Text('Replant same'),
               ),
-              OutlinedButton.icon(
-                key: const ValueKey('garden-goals'),
-                onPressed: () => _showGoals(context),
-                icon: const Icon(Icons.emoji_events_outlined),
-                label: const Text('Goals'),
-              ),
+              if (engine.data.garden.crops
+                  .any((crop) => crop.unlockCropId != null))
+                OutlinedButton.icon(
+                  key: const ValueKey('garden-goals'),
+                  onPressed: () => _showGoals(context),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('Goals'),
+                ),
               OutlinedButton(
                 key: const ValueKey('garden-buy-plot'),
                 onPressed: engine.state.goldenEggs >= plotPrice

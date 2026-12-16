@@ -1,5 +1,5 @@
 {
- "_note": "Totals are real (wiki). Max levels: real where the effect/total implies it; epic_multiplier (100) and hold_to_hatch (15) are inferred. Per-level costs follow the wiki rule cost(L)=floor((L-1)*(last-first)/(levels-1))+first, but first/last are only known for prophecy_bonus; the rest assume last = 10*first so the sum matches totalCostGE (PLACEHOLDER). Apply GOLDEN_EGG_COST_SCALE at runtime. Skipped: video doubler, hold to research, internal hatchery sharing, FTL, zero-g.",
+ "_note": "Totals are real (wiki). Max levels: real where the effect/total implies it; epic_multiplier (100) and hold_to_hatch (15) are inferred. Per-level costs follow the wiki rule cost(L)=floor((L-1)*(last-first)/(levels-1))+first, but first/last are only known for prophecy_bonus; the rest assume last = 10*first so the sum matches totalCostGE (PLACEHOLDER). Apply GOLDEN_EGG_COST_SCALE at runtime. Hold to Research is our own (one level, ×3 hold-to-buy speed; cost TUNABLE). Skipped: video doubler, internal hatchery sharing, FTL, zero-g.",
  "items": [
   {
    "id": "hold_to_hatch",
@@ -10,6 +10,18 @@
    "totalCostGE": 3825,
    "firstCost": 46,
    "lastCost": 464,
+   "costsExact": false
+  },
+  {
+   "id": "hold_to_research",
+   "name": "Hold to Research",
+   "effect": "holdBuySpeed",
+   "mode": "mul",
+   "perLevel": 3,
+   "maxLevel": 1,
+   "totalCostGE": 25000,
+   "firstCost": 25000,
+   "lastCost": 25000,
    "costsExact": false
   },
   {

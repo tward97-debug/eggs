@@ -99,6 +99,14 @@ class BalanceConfig {
 
   static const double goldenEggCostScale = 0.01;
 
+  /// TUNABLE: every epic research price is multiplied by this (doubled
+  /// 2026-12-16).
+  static const double epicResearchCostMultiplier = 2;
+
+  /// The Garden unlocks the first time the player reaches this egg (the third
+  /// egg) and stays unlocked after prestige.
+  static const int gardenUnlockEggIndex = 2;
+
   static const int balanceSimulationPaybackLookaheadSeconds = 300;
 
   /// TUNABLE: base Soul Egg bonus before Soul Food research.
@@ -205,15 +213,16 @@ class BalanceConfig {
     'amberleaf': [10e3, 100e3, 1e6, 10e6, 25e9],
   };
 
-  /// Golden Egg trophy rewards by egg ID and trophy tier (wiki data).
+  /// Golden Egg trophy rewards by egg ID and trophy tier: half the wiki
+  /// values (halved 2026-12-16).
   static const Map<String, List<double>> trophyGoldenEggRewards = {
-    'cinder': [3e3, 4e3, 5e3, 10e3, 25e3],
-    'lumen': [3e3, 4e3, 5e3, 10e3, 20e3],
-    'tempest': [3e3, 4e3, 5e3, 9e3, 17.5e3],
-    'verdant': [3e3, 4e3, 5e3, 8e3, 15e3],
-    'obsidian': [3e3, 4e3, 5e3, 7.5e3, 12.5e3],
-    'tidal': [3e3, 4e3, 5e3, 7e3, 10e3],
-    'aether': [3e3, 4e3, 5e3, 7e3, 10e3],
-    'parallax': [3e3, 4e3, 5e3, 7e3, 10e3],
+    'cinder': [1.5e3, 2e3, 2.5e3, 5e3, 12.5e3],
+    'lumen': [1.5e3, 2e3, 2.5e3, 5e3, 10e3],
+    'tempest': [1.5e3, 2e3, 2.5e3, 4.5e3, 8.75e3],
+    'verdant': [1.5e3, 2e3, 2.5e3, 4e3, 7.5e3],
+    'obsidian': [1.5e3, 2e3, 2.5e3, 3.75e3, 6.25e3],
+    'tidal': [1.5e3, 2e3, 2.5e3, 3.5e3, 5e3],
+    'aether': [1.5e3, 2e3, 2.5e3, 3.5e3, 5e3],
+    'parallax': [1.5e3, 2e3, 2.5e3, 3.5e3, 5e3],
   };
 }

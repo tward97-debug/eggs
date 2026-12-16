@@ -86,6 +86,10 @@ void main() {
     expect(state.garden.harvested['corn'], 40);
     expect(state.garden.boosts['tachyon_prism'], 1);
     expect(state.garden.unlockRewardsPaid, {'crazy_corn'});
+    // Removed crops are dropped from the plots; the Garden stays open.
+    expect(state.garden.planted.containsKey(0), isFalse);
+    expect(state.highestEggIndex, 2);
+    expect(state.unlockAllUsedEggs, isEmpty);
     await session.close();
   });
 }

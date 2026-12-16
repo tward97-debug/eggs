@@ -209,14 +209,18 @@ extension Garden on GameEngine {
   /// reason left to plant it.
   bool isCropRetired(CropData crop) => _successor(crop.id) != null;
 
-  /// Seed price in cash: a fixed number of seconds of current earnings.
-  double get seedCost => cashPerSecond * _config.seedCostEarningsSeconds;
+  /// Seed price in cash: a fixed number of seconds of base earnings, before
+  /// the running-chicken bonus and boosts, so hatching or a boost never makes
+  /// seeds dearer.
+  double get seedCost =>
+      incomePerSecondWithoutBoosts * _config.seedCostBaseEarningsSeconds;
 
   bool plantCrop(int plot, String cropId, int nowMs) {
     final cost = seedCost;
     if (plot < 0 ||
         plot >= gardenPlotCount ||
         _garden.planted.containsKey(plot) ||
+        !isGardenUnlocked ||
         !isCropUnlocked(crop(cropId)) ||
         state.cash < cost) {
       return false;

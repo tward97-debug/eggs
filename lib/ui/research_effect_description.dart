@@ -162,6 +162,10 @@ _EffectDefinition _effectDefinition(String effect) {
       'Transport',
       isPercent: true,
     ),
+    'holdBuySpeed': _EffectDefinition(
+      'hold-to-buy research speed',
+      'Economy',
+    ),
     'holdHatchPerSec': _EffectDefinition(
       'hold-to-hatch speed',
       'Hatchery',

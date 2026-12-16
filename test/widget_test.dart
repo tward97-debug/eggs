@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:egg_empire/config/balance.dart';
 import 'package:egg_empire/data/game_data.dart';
+import 'package:egg_empire/game/engine.dart';
 import 'package:egg_empire/ui/game_screen.dart';
 
 void main() {
@@ -16,8 +20,16 @@ void main() {
   Future<void> pumpGame(
     WidgetTester tester, {
     bool simulateDroneClockForTesting = false,
+    GameState? state,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      if (state != null)
+        BalanceConfig.savePreferenceKey: jsonEncode({
+          'version': BalanceConfig.saveFormatVersion,
+          'lastSavedAt': DateTime.now().toUtc().toIso8601String(),
+          'state': state.toJson(),
+        }),
+    });
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(
@@ -226,32 +238,56 @@ void main() {
     expect(lockedRow, findsNothing);
   });
 
+  testWidgets('the Garden stays out of the menu before the third egg',
+      (tester) async {
+    await pumpGame(tester);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Garden'), findsNothing);
+  });
+
   testWidgets('garden opens from More and plants a crop', (tester) async {
     // A small phone, so an overflowing plot grid fails the test.
     await tester.binding.setSurfaceSize(const Size(360, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    await pumpGame(tester);
+    await pumpGame(
+      tester,
+      state: GameState.newGame()
+        ..highestEggIndex = 2
+        ..cash = 1e6,
+    );
     await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Garden'));
     await tester.pumpAndSettle();
 
     expect(find.text('Tap to plant'), findsNWidgets(8));
+    expect(find.byKey(const ValueKey('garden-goals')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('garden-plot-0')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('0 / 32 Corn harvested'), findsOneWidget);
-    expect(find.byKey(const ValueKey('plant-candy_corn')), findsNothing);
+    expect(find.text('Corn'), findsNothing);
+    expect(find.textContaining('Best ×50 · 20 min'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('plant-corn')));
+    await tester.tap(find.byKey(const ValueKey('plant-candy_corn')));
     await tester.pumpAndSettle();
     expect(find.text('Tap to plant'), findsNWidgets(7));
-    expect(find.text('Corn'), findsOneWidget);
+    expect(find.text('Candy Corn'), findsOneWidget);
+  });
 
-    await tester.tap(find.byKey(const ValueKey('garden-goals')));
+  testWidgets('unlock all sits at the top of Research and works once',
+      (tester) async {
+    await pumpGame(tester, state: GameState.newGame()..cash = 1e6);
+    await tester.tap(find.text('Research'));
     await tester.pumpAndSettle();
-    expect(find.text('Harvest 32 Corn'), findsOneWidget);
-    expect(find.textContaining('0 / 32 · unlocks Crazy Corn'), findsOneWidget);
-    expect(find.text('Harvest 40 Super Crazy Corn'), findsOneWidget);
+
+    final button = find.byKey(const ValueKey('research-unlock-all'));
+    expect(button, findsOneWidget);
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await tester.tap(button);
+    await tester.pump();
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+    expect(find.textContaining('Already used on this egg'), findsOneWidget);
   });
 
   testWidgets('haptic feedback setting is only shown in Settings',

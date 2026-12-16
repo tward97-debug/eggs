@@ -186,7 +186,7 @@ class ResearchData {
       perLevel: _requiredNumber(json, 'perLevel'),
       maxLevel: maxLevel,
       tier: isEpic ? null : _requiredInteger(json, 'tier'),
-      mode: isEpic ? null : _requiredString(json, 'mode'),
+      mode: isEpic ? json['mode'] as String? : _requiredString(json, 'mode'),
       firstCost: isEpic ? _requiredNumber(json, 'firstCost') : costs.first,
       lastCost: isEpic ? _requiredNumber(json, 'lastCost') : costs.last,
       costs: costs,
@@ -265,7 +265,7 @@ class GardenData {
     required this.lastPlotPriceGoldenEggs,
     required this.witherMinutes,
     required this.witherWarningMinutes,
-    required this.seedCostEarningsSeconds,
+    required this.seedCostBaseEarningsSeconds,
     required this.crops,
   });
 
@@ -279,7 +279,7 @@ class GardenData {
   final double witherWarningMinutes;
 
   /// A seed costs this many seconds of current earnings.
-  final double seedCostEarningsSeconds;
+  final double seedCostBaseEarningsSeconds;
   final List<CropData> crops;
 
   factory GardenData.fromJson(Object? value) {
@@ -292,7 +292,8 @@ class GardenData {
       lastPlotPriceGoldenEggs: _requiredNumber(json, 'lastPlotPriceGoldenEggs'),
       witherMinutes: _requiredNumber(json, 'witherMinutes'),
       witherWarningMinutes: _requiredNumber(json, 'witherWarningMinutes'),
-      seedCostEarningsSeconds: _requiredNumber(json, 'seedCostEarningsSeconds'),
+      seedCostBaseEarningsSeconds:
+          _requiredNumber(json, 'seedCostBaseEarningsSeconds'),
       crops: _requiredList(json, 'crops')
           .map(CropData.fromJson)
           .toList(growable: false),
