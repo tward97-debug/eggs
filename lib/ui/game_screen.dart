@@ -937,9 +937,27 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
           ? Icons.add_circle_outline
           : Icons.local_shipping_outlined,
       title: 'Slot ${slot + 1} · '
-          '${owned == null ? 'Empty' : vehicles[owned.tierIndex].name}',
-      subtitle: owned == null ? 'Tap to buy' : capacity(owned.tierIndex),
+          '${owned == null ? 'Empty' : vehicles[owned.tierIndex].name}'
+          '${owned != null && owned.cars > 0 ? ' + ${owned.cars} '
+              '${owned.cars == 1 ? 'car' : 'cars'}' : ''}',
+      subtitle: owned == null
+          ? 'Tap to buy'
+          : '${formatNumber(_engine.capacityForOwnedVehicle(owned))} '
+              'eggs/min capacity',
       options: [
+        if (owned != null && vehicles[owned.tierIndex].maxCars > 0)
+          _buildSlotOption(
+            keyName: 'buy-train-car-slot-$slot',
+            name: owned.cars < vehicles[owned.tierIndex].maxCars
+                ? 'Add a car (${owned.cars} / '
+                    '${vehicles[owned.tierIndex].maxCars})'
+                : 'All ${vehicles[owned.tierIndex].maxCars} cars added',
+            detail: '+${formatNumber(_engine.carCapacityForSlot(slot))} '
+                'eggs/min, same as a Quantum Transporter',
+            price: _engine.trainCarPrice(slot),
+            buy: () => _engine.buyTrainCar(slot),
+            setSheetState: setSheetState,
+          ),
         for (var tier = owned == null ? 0 : owned.tierIndex + 1;
             tier < vehicles.length;
             tier++)
@@ -1001,7 +1019,13 @@ class _RunningGameScreenState extends State<_RunningGameScreen>
                 setSheetState(() {});
               }
             : null,
-        child: Text(price == 0 ? 'Free' : '\$${formatNumber(price)}'),
+        child: Text(
+          !price.isFinite
+              ? 'Full'
+              : price == 0
+                  ? 'Free'
+                  : '\$${formatNumber(price)}',
+        ),
       ),
     );
   }

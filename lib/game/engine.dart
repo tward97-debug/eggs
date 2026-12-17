@@ -96,8 +96,90 @@ class GameEngine {
   /// Sums owned vehicle capacities after applicable research multipliers.
   double get shipCapacityPerMinute => state.vehicles.fold<double>(
         0,
-        (capacity, vehicle) => capacity + capacityForVehicle(vehicle.tierIndex),
+        (capacity, vehicle) => capacity + capacityForOwnedVehicle(vehicle),
       );
+
+  /// A vehicle's capacity plus its train cars. Cars ride with the train, so
+  /// the train's research bonuses apply to them too.
+  double capacityForOwnedVehicle(VehicleOwnership vehicle) {
+    final train = capacityForVehicle(vehicle.tierIndex);
+    if (vehicle.cars == 0) {
+      return train;
+    }
+    final trainData = data.vehicles[vehicle.tierIndex];
+    return train *
+        (1 +
+            vehicle.cars *
+                _carCapacity(trainData) /
+                trainData.capacityPerMinute);
+  }
+
+  double _carCapacity(VehicleData train) => data.vehicles
+      .firstWhere((vehicle) => vehicle.id == train.carVehicleId)
+      .capacityPerMinute;
+
+  /// Eggs per minute one more car adds to the train in [slotIndex].
+  double carCapacityForSlot(int slotIndex) {
+    final vehicle = _vehicleInSlot(slotIndex);
+    if (vehicle == null) {
+      return 0;
+    }
+    final train = data.vehicles[vehicle.tierIndex];
+    if (train.maxCars == 0) {
+      return 0;
+    }
+    return capacityForVehicle(vehicle.tierIndex) *
+        _carCapacity(train) /
+        train.capacityPerMinute;
+  }
+
+  VehicleOwnership? _vehicleInSlot(int slotIndex) => state.vehicles
+      .where((vehicle) => vehicle.slotIndex == slotIndex)
+      .firstOrNull;
+
+  /// Price of the next car for the train in [slotIndex]: cars cost what
+  /// buying another Quantum Transporter would, counting every car owned.
+  /// Infinite when the slot holds no train or its train is full.
+  double trainCarPrice(int slotIndex) {
+    final vehicle = _vehicleInSlot(slotIndex);
+    if (vehicle == null) {
+      return double.infinity;
+    }
+    final train = data.vehicles[vehicle.tierIndex];
+    if (vehicle.cars >= train.maxCars) {
+      return double.infinity;
+    }
+    final carTier =
+        data.vehicles.indexWhere((other) => other.id == train.carVehicleId);
+    final carsOwned = state.vehicles.fold<int>(
+      0,
+      (total, owned) => total + owned.cars,
+    );
+    final sameTierOwned =
+        state.vehicles.where((owned) => owned.tierIndex == carTier).length;
+    return vehiclePrice(carTier, sameTierOwned + carsOwned + 1);
+  }
+
+  /// Adds one car behind the Hyperloop Train in [slotIndex].
+  bool buyTrainCar(int slotIndex) {
+    final price = trainCarPrice(slotIndex);
+    if (!price.isFinite) {
+      return false;
+    }
+    final index =
+        state.vehicles.indexWhere((vehicle) => vehicle.slotIndex == slotIndex);
+    final vehicle = state.vehicles[index];
+    return _spendCash(
+      price,
+      () => state.vehicles[index] = VehicleOwnership.withCars(
+        vehicle.tierIndex,
+        vehicle.unitNumber,
+        vehicle.slotIndex,
+        vehicle.cars + 1,
+      ),
+      piggyBankReward: BalanceConfig.piggyBankVehicleReward,
+    );
+  }
 
   double capacityForVehicle(int tierIndex) {
     _checkIndex(tierIndex, data.vehicles.length, 'vehicle tier');
@@ -1517,7 +1599,13 @@ class GameState {
         ).firstWhere((candidate) => !usedVehicleSlots.contains(candidate));
         usedVehicleSlots.add(slotIndex);
       }
-      return VehicleOwnership(tierIndex, unitNumber, slotIndex);
+      final cars = item['cars'];
+      return VehicleOwnership.withCars(
+        tierIndex,
+        unitNumber,
+        slotIndex,
+        cars is int ? cars.clamp(0, data.vehicles[tierIndex].maxCars) : 0,
+      );
     }).toList();
     final eggIndex = _readInt(json, 'eggIndex');
     if (eggIndex < 0 || eggIndex >= data.eggs.length) {
@@ -1612,6 +1700,7 @@ class GameState {
                   'tierIndex': vehicle.tierIndex,
                   'unitNumber': vehicle.unitNumber,
                   'slotIndex': vehicle.slotIndex,
+                  if (vehicle.cars > 0) 'cars': vehicle.cars,
                 })
             .toList(),
         'commonResearchLevels': commonResearchLevels,
@@ -1637,11 +1726,25 @@ class HabOwnership {
 }
 
 class VehicleOwnership {
-  const VehicleOwnership(this.tierIndex, this.unitNumber, [this.slotIndex = 0]);
+  const VehicleOwnership(
+    this.tierIndex,
+    this.unitNumber, [
+    this.slotIndex = 0,
+  ]) : cars = 0;
+
+  const VehicleOwnership.withCars(
+    this.tierIndex,
+    this.unitNumber,
+    this.slotIndex,
+    this.cars,
+  );
 
   final int tierIndex;
   final int unitNumber;
   final int slotIndex;
+
+  /// Cars added behind a Hyperloop Train.
+  final int cars;
 }
 
 class GameTicker {

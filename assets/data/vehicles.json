@@ -10,5 +10,5 @@
   {"id":"mega_semi","name":"Mega Semi","capacityPerMinute":15000000,"firstPrice":33.474e24},
   {"id":"hover_semi","name":"Hover Semi","capacityPerMinute":30000000,"firstPrice":1.616e30},
   {"id":"quantum_transporter","name":"Quantum Transporter","capacityPerMinute":50000000,"firstPrice":5.576e33},
-  {"id":"hyperloop_train","name":"Hyperloop Train","capacityPerMinute":50000000,"firstPrice":21.124e36}
+  {"id":"hyperloop_train","name":"Hyperloop Train","capacityPerMinute":50000000,"firstPrice":21.124e36,"maxCars":5,"carVehicleId":"quantum_transporter"}
 ]

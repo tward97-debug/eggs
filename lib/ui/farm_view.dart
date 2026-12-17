@@ -211,8 +211,23 @@ class FarmView extends StatelessWidget {
               alignment: WrapAlignment.center,
               spacing: 4,
               children: [
-                for (final _ in engine.state.vehicles)
-                  const Icon(Icons.local_shipping, color: Colors.white),
+                for (final vehicle in engine.state.vehicles)
+                  if (engine.data.vehicles[vehicle.tierIndex].maxCars > 0)
+                    // A Hyperloop Train pulls its cars behind it.
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.train, color: Colors.white),
+                        for (var car = 0; car < vehicle.cars; car++)
+                          const Icon(
+                            Icons.view_agenda,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                      ],
+                    )
+                  else
+                    const Icon(Icons.local_shipping, color: Colors.white),
               ],
             ),
           ),

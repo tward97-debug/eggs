@@ -41,6 +41,13 @@ class GameData {
         'Common research tier unlocks must start with zero.',
       );
     }
+    for (final vehicle in vehicles) {
+      if (vehicle.maxCars < 0 ||
+          (vehicle.maxCars > 0 &&
+              !vehicles.any((other) => other.id == vehicle.carVehicleId))) {
+        throw FormatException('Vehicle "${vehicle.id}" has invalid cars.');
+      }
+    }
     if (boosts.any((boost) => boost.options.isEmpty)) {
       throw const FormatException('Every boost needs at least one option.');
     }
@@ -90,12 +97,20 @@ class VehicleData {
     required this.name,
     required this.capacityPerMinute,
     required this.firstPrice,
+    this.maxCars = 0,
+    this.carVehicleId,
   });
 
   final String id;
   final String name;
   final double capacityPerMinute;
   final double firstPrice;
+
+  /// Cars that can be added behind this vehicle (the Hyperloop Train).
+  final int maxCars;
+
+  /// Each car ships, and is priced like, one of this vehicle.
+  final String? carVehicleId;
 
   factory VehicleData.fromJson(Object? value) {
     final json = _asObject(value);
@@ -104,6 +119,8 @@ class VehicleData {
       name: _requiredString(json, 'name'),
       capacityPerMinute: _requiredNumber(json, 'capacityPerMinute'),
       firstPrice: _requiredNumber(json, 'firstPrice'),
+      maxCars: json['maxCars'] as int? ?? 0,
+      carVehicleId: json['carVehicleId'] as String?,
     );
   }
 }

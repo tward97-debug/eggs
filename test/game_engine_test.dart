@@ -316,6 +316,93 @@ void main() {
     });
   });
 
+  group('Hyperloop Train cars', () {
+    late int trainTier;
+    late int quantumTier;
+
+    GameEngine trainEngine() {
+      trainTier = data.vehicles
+          .indexWhere((vehicle) => vehicle.id == 'hyperloop_train');
+      quantumTier = data.vehicles
+          .indexWhere((vehicle) => vehicle.id == 'quantum_transporter');
+      final engine = GameEngine(data: data);
+      engine.state.cash = double.maxFinite;
+      engine.state.vehicles
+        ..clear()
+        ..add(VehicleOwnership(trainTier, 1, 0));
+      return engine;
+    }
+
+    test('only a Hyperloop Train takes cars, up to five', () {
+      final engine = trainEngine();
+      expect(data.vehicles[trainTier].maxCars, 5);
+      for (var car = 1; car <= 5; car++) {
+        expect(engine.buyTrainCar(0), isTrue, reason: 'car $car');
+        expect(engine.state.vehicles.single.cars, car);
+      }
+      expect(engine.trainCarPrice(0), double.infinity);
+      expect(engine.buyTrainCar(0), isFalse);
+      expect(engine.state.vehicles.single.cars, 5);
+
+      // Other vehicles and empty slots have no cars.
+      engine.state.vehicles.add(VehicleOwnership(quantumTier, 1, 1));
+      expect(engine.buyTrainCar(1), isFalse);
+      expect(engine.buyTrainCar(2), isFalse);
+    });
+
+    test('each car ships what a Quantum Transporter ships', () {
+      final engine = trainEngine();
+      final trainOnly = engine.shipCapacityPerMinute;
+      expect(trainOnly, engine.capacityForVehicle(trainTier));
+
+      engine.buyTrainCar(0);
+      engine.buyTrainCar(0);
+      expect(
+        engine.shipCapacityPerMinute,
+        closeTo(trainOnly + 2 * engine.capacityForVehicle(quantumTier), 1),
+      );
+      expect(
+        engine.carCapacityForSlot(0),
+        closeTo(engine.capacityForVehicle(quantumTier), 1),
+      );
+    });
+
+    test('cars are priced like more Quantum Transporters', () {
+      final engine = trainEngine();
+      expect(engine.trainCarPrice(0), engine.vehiclePrice(quantumTier, 1));
+      engine.state.cash = 1e40;
+      engine.buyTrainCar(0);
+      expect(engine.state.cash, 1e40 - engine.vehiclePrice(quantumTier, 1));
+      expect(engine.trainCarPrice(0), engine.vehiclePrice(quantumTier, 2));
+      engine.state.vehicles.add(VehicleOwnership(quantumTier, 1, 1));
+      expect(engine.trainCarPrice(0), engine.vehiclePrice(quantumTier, 3));
+
+      engine.state.cash = engine.trainCarPrice(0) * 0.99;
+      expect(engine.buyTrainCar(0), isFalse);
+    });
+
+    test('cars are saved, and old saves load with none', () {
+      final engine = trainEngine();
+      engine.buyTrainCar(0);
+      engine.buyTrainCar(0);
+      final json =
+          jsonDecode(jsonEncode(engine.state.toJson())) as Map<String, Object?>;
+      expect(GameState.fromJson(json, data).vehicles.single.cars, 2);
+
+      ((json['vehicles']! as List).single as Map).remove('cars');
+      expect(GameState.fromJson(json, data).vehicles.single.cars, 0);
+    });
+
+    test('egg upgrades and prestige clear trains and their cars', () {
+      final engine = trainEngine();
+      engine.buyTrainCar(0);
+      engine.state.cashEarnedThisPrestige = 1e10;
+      engine.prestige();
+      expect(engine.state.vehicles.single.tierIndex, 0);
+      expect(engine.state.vehicles.single.cars, 0);
+    });
+  });
+
   group('hatchery and internal hatcheries', () {
     test('hatches only available stock and habitat room', () {
       final engine = GameEngine(data: data);

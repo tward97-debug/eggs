@@ -238,6 +238,31 @@ void main() {
     expect(lockedRow, findsNothing);
   });
 
+  testWidgets('a Hyperloop Train slot adds cars behind the train',
+      (tester) async {
+    final train =
+        data.vehicles.indexWhere((vehicle) => vehicle.id == 'hyperloop_train');
+    final state = GameState.newGame()..cash = 1e300;
+    state.vehicles
+      ..clear()
+      ..add(VehicleOwnership(train, 1, 0));
+    await pumpGame(tester, state: state);
+    await tester.tap(find.byKey(const ValueKey('open-transport')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Slot 1 · Hyperloop Train'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add a car (0 / 5)'), findsOneWidget);
+    final addCar = find.byKey(const ValueKey('buy-train-car-slot-0'));
+    for (var car = 0; car < 5; car++) {
+      await tester.tap(addCar);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Slot 1 · Hyperloop Train + 5 cars'), findsOneWidget);
+    expect(find.text('All 5 cars added'), findsOneWidget);
+    expect(tester.widget<FilledButton>(addCar).onPressed, isNull);
+  });
+
   testWidgets('the Garden stays out of the menu before the third egg',
       (tester) async {
     await pumpGame(tester);
